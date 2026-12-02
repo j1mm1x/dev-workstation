@@ -69,7 +69,7 @@ SHELL_CONFIG
   echo 'Agnoster configured. Open a new terminal session.'
   exit 0
 fi
-printf '%s\n' 'Workstation package plan: kubectl, docker (CLI), docker-compose, colima, devbox, fzf.'
+printf '%s\n' 'Workstation package plan: kubectl, docker (CLI), docker-compose, docker-buildx, colima, devbox, fzf.'
 if [[ "${1:-}" != --apply ]]; then
   echo 'Run ./bootstrap.sh --apply to install these tools with Homebrew setup if needed.'
   echo 'Oh My Zsh with Agnoster requires a separate shell configuration step.'
@@ -93,7 +93,30 @@ if [[ -z "$brew_bin" ]]; then
   [[ -x "$brew_bin" ]] || { echo 'Homebrew installation did not complete.' >&2; exit 1; }
 fi
 eval "$("$brew_bin" shellenv)"
-"$brew_bin" install kubectl docker docker-compose colima fzf
+HOMEBREW_NO_INSTALL_UPGRADE=1 NONINTERACTIVE=1 \
+  "$brew_bin" install kubectl docker docker-compose docker-buildx colima fzf
+
+brew_prefix=$("$brew_bin" --prefix)
+plugin_dir="${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins"
+for plugin in docker-compose docker-buildx; do
+  plugin_source="$brew_prefix/lib/docker/cli-plugins/$plugin"
+  plugin_link="$plugin_dir/$plugin"
+  if [[ ! -x "$plugin_source" ]]; then
+    printf 'Homebrew Docker plugin missing or not executable: %s\n' "$plugin_source" >&2
+    exit 1
+  fi
+  if [[ -L "$plugin_link" && "$plugin_link" -ef "$plugin_source" ]]; then
+    continue
+  fi
+  if [[ -e "$plugin_link" || -L "$plugin_link" ]]; then
+    printf 'Existing Docker plugin needs review: %s\n' "$plugin_link" >&2
+    exit 1
+  fi
+  mkdir -p "$plugin_dir"
+  ln -s "$plugin_source" "$plugin_dir/"
+done
+docker compose version
+docker buildx version
 if ! command -v devbox >/dev/null; then
   echo 'Devbox uses the official Jetify installer, which may request administrator access.'
   read -r -p 'Run the official Devbox installer? [y/N] ' consent
