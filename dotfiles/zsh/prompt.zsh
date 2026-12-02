@@ -24,7 +24,7 @@ dev_workstation_precmd() {
     elapsed=$(( EPOCHREALTIME - DEV_WORKSTATION_STARTED ))
     if (( elapsed >= 1 )); then
       if (( elapsed >= 60 )); then
-        local minutes=$(( int(elapsed / 60) ))
+        local -i minutes=$(( elapsed / 60 ))
         local -F 3 seconds
         seconds=$(( elapsed - minutes * 60 ))
         duration="⏱ ${minutes}m ${seconds}s"
